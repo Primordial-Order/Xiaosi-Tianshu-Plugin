@@ -86,10 +86,13 @@ TPI 3.0 废除了「只要声明写权限、连只读工具也每次弹窗」的
 
 #### 2. 无横幅一等公民 COI 视图（`tpi-view://`）与工作台插槽
 
-- **跨平台确定性隔离源与 COI**：每个 `(账号, 插件)` 分配永久固定的派生源 `tpi-view://<originId>/`（桌面端 Tauri 自定义协议）或 `http://<originId>.localhost:<port>/`（浏览器与测试端），重启天枢后 `IndexedDB` 与 `OPFS` 数据持久保留，且插件之间、插件与宿主之间严格跨源隔离。
-- **默认开启 COI（`coi: true`）**：响应头自动携带 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Embedder-Policy: require-corp` 与 `Cross-Origin-Resource-Policy: cross-origin`，视图内可直接使用 **`SharedArrayBuffer`、多线程 WebAssembly、Web Worker、`IndexedDB` 与 `WebCodecs`**！
-- **无顶部横幅整屏沉浸（`fullBleed: true`）**：移除 TPI 2.0 视图顶部的 `.plugin-view-origin` 横幅条，插件画布 100% 占满工作区视口；宿主顶栏面包屑以精致胶囊展示插件来源、项目授权开关与 `DEV` 标记。
-- **0ms `--tianshu-*` 主题与毛玻璃令牌同步 + `tpi-view.mjs` SDK**：
+- **跨平台确定性持久源与 COI**：每个 `(账号, 插件)` 分配永久固定的派生源 `tpi-view://<originId>/`（桌面端 Tauri 自定义协议）或 `http://<originId>.localhost:<stablePort>/`（宿主在 `<rivetHome>/plugin-view-port` 与 `<rivetHome>/plugin-view-origin-salt` 持久化回环端口与 256 位随机盐），重启天枢或在嵌入式视图与独立 COI 弹出窗之间切换后，`IndexedDB` 与 `OPFS` 数据保持完全一致；同时原生支持 HTTP `Range`（`206 Partial Content` / `Accept-Ranges: bytes`）流式音视频/模型加载与 `ETag`（`304 Not Modified`）缓存，严格禁止经视图源读取后端 `manifest.entry` 与对 V3 HTML/JS/JSON 暴露 `ACAO: *`。
+- **默认开启 COI（`coi: true`）与 `blob: data:` `connect-src`**：响应头自动携带 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Embedder-Policy: require-corp`、`Cross-Origin-Resource-Policy: cross-origin` 与 `Document-Isolation-Policy: isolate-and-require-corp`，并在 `viewCspV3` 的 `connect-src` 中放行 `blob: data:`，直接解锁 **`SharedArrayBuffer`、多线程 WebAssembly、`ffmpeg.wasm` / Emscripten / Pyodide、Web Worker、WebAudio、`IndexedDB` 与 `WebCodecs`**！
+- **声明式视图特性与隐藏保活（`permissions.ui.features` & `retainContextWhenHidden`）**：
+  - `permissions.ui.features`：按需声明 `webgpu`、`autoplay`、`clipboard-write`、`fullscreen`、`microphone`（自动映射至 iframe `allow` 策略）以及 `pointer-lock`（自动附加 `allow-pointer-lock` 沙箱位）；
+  - `views[].retainContextWhenHidden: true`：切换页面/标签时保留视图 DOM、WebGL 上下文与 WASM 内存，并通过 `{ tpi: 'host', type: 'visibility', visible }` 通知视图暂停/恢复渲染。
+- **无顶部横幅整屏沉浸（`fullBleed: true`）**：移除 TPI 2.0 视图顶部的 `.plugin-view-origin` 横幅条，插件画布 100% 占满工作区视口；宿主顶栏面包屑以精致胶囊展示插件来源、项目与会话授权开关、独立 COI 弹出窗按钮及 `DEV` 标记。
+- **0ms `--tianshu-*` 主题与毛玻璃令牌同步 + 响应式上下文 `tpi-view.mjs` SDK**：
 
 ```js
 import { createTpiViewClient } from '../tpi-view.mjs';
@@ -97,7 +100,11 @@ import { createTpiViewClient } from '../tpi-view.mjs';
 const view = createTpiViewClient(); // 自动将宿主浅色/深色/毛玻璃 --tianshu-* 变量注入 :root
 const hello = await view.ready();
 
-// 发送/接收原始 Uint8Array 二进制帧（走专用 MessagePort，零 JSON 序列化膨胀）
+// 响应式监听宿主上下文与可见性变更（无需重载 iframe）
+view.onContext(ctx => renderDocument(ctx));
+view.onVisibilityChange(({ visible, reducedMotion }) => setRenderPaused(!visible || reducedMotion));
+
+// 发送/接收原始 Uint8Array 二进制帧（走专用单投递 MessagePort，零 JSON 序列化膨胀）
 const { value, binary } = await view.call({ action: 'renderFrame', step: 1 }, {
   binary: new Uint8Array([1, 2, 3, 4]),
 });
@@ -109,7 +116,11 @@ const editor = view.registerCustomEditor({
   async onUndo() { undoCanvas(); editor.markDirty(true); },
   async onRedo() { redoCanvas(); editor.markDirty(true); },
 });
+// 也可主动向宿主派发 save / undo / redo / revert 编辑器动作：
+// view.emitEditorAction('save');
 ```
+
+- **SEP-1865 MCP Apps 原生协议适配**：宿主 `PluginViewFrame` 内置 `jsonrpc: "2.0"` SEP-1865 协议桥——响应 `ui/initialize`（返回宿主能力与 `--tianshu-*` 主题令牌），在收到 `ui/notifications/initialized` 后自动推送 `ui/notifications/tool-input`、`ui/notifications/tool-result` 与 `ui/notifications/host-context-changed`，并安全处理 `ui/notifications/size-changed`、`ui/message` 及仅限 `http(s)://` 的 `ui/open-link`。
 
 - **新增结构化工作台插槽（`contributes.ui`）**：
   - `customEditors`（最多 16 项）：按 `patterns`（如 `["*.canvas.json"]`）接管项目文件可视化编辑；
@@ -128,11 +139,14 @@ const editor = view.registerCustomEditor({
    - `host.tools.register / update / unregister`：支持在运行时动态增删工具。宿主自动将工具表变更缓冲至**下一轮用户输入边界（User Turn Boundary）**按字典序原子采纳，绝不在多步工具调用中途篡改前缀破坏 95%+ 的 KV Cache 命中率！
    - `deferLoading: true` / `readOnly: true`：在运行时 `activate()` 返回的 `TpiToolDefinitionV3` 或 `host.tools.register(...)` 中声明 `deferLoading: true` 后，完整 JSON Schema 不占用常驻冻结前缀，仅在模型检索匹配时按需激活注入。（注：上架 XiaoSi 的 XPI 发行包在 `tianshu.plugin.json` 静态 `contributes.tools` 中仅填写 `{ "name", "description" }`，以确保与签名安装计划 `planSchema` 严格一致。）
 3. **统一 7 类全模态模型通道（`contributes.providers`）**：
-   需声明 `"providers"` 能力，插件可向天枢模型目录与媒体引擎注入：`llm`（支持流式 `text-delta`、`reasoning-delta`、`tool-call` 与视觉附件）、`embedding`、`rerank`、`image`（文生图/图生图/局部重绘）、`video`（文生视频/图生视频 + 阶段进度回调）、`tts`（语音合成）与 `stt`（语音识别）。
+   需声明 `"providers"` 能力，插件可向天枢模型目录与媒体引擎注入：`llm`（支持流式 `text-delta`、`reasoning-delta`、`tool-call` / `tool-call-delta`、视觉附件与 `supportsCacheControl` 提示词缓存控制）、`embedding`、`rerank`、`image`（文生图/图生图/局部重绘）、`video`（文生视频/图生视频 + 阶段进度回调）、`tts`（语音合成）与 `stt`（语音识别）。
 4. **星域专家子代理（`contributes.subagents`）**：
    需声明 `"subagents"` 能力。声明专属 `persona`、`preferredEffort` 与工具白名单 `tools`。当主代理通过 `delegate_task` 委派 `<pluginId>:<subagentId>` 时，子代理仅获得白名单内的内置工具与本插件工具，遵循最小权限辐条隔离。
 5. **强类型多模态工作流 DAG 节点（`contributes.workflowNodes`）**：
-   需声明 `"workflowNodes"` 能力。支持 `text | number | boolean | json | image | audio | video | file | artifact | any` 强类型输入输出端口，上下游节点通过 `TpiArtifactHandle` 零拷贝串联，并可一键封装为单个可调用 AI 工具（Workflow-as-a-Tool）。
+   需声明 `"workflowNodes"` 能力。支持 `text | number | boolean | json | image | audio | video | file | artifact | any` 强类型输入输出端口，上下游节点通过 `TpiArtifactHandle` 零拷贝串联，支持 ComfyUI 风格内容寻址缓存（`cacheKey` / `cached`）、流式阶段进度（`ctx.onProgress`）、LangGraph 风格人机协同中断恢复（`ctx.interrupt` / `resumeValue`），并可一键封装为单个可调用 AI 工具（Workflow-as-a-Tool）。
+6. **MCP 2025-11-25 宿主采样与结构化用户输入（`permissions.ai`）**：
+   - `permissions.ai.sampling: true`（可配 `maxSampleTokens: 256..65536`）：通过 `host.ai.sample(...)` 复用用户当前配置的天枢模型完成文本或 JSON Schema 结构化推理，无需二次填写 API Key；
+   - `permissions.ai.elicitation: true`：通过 `host.elicit({ mode: 'form' | 'url', ... })` 向用户请求结构化表单确认或外链授权（敏感凭据绝不进入模型上下文）。
 
 ---
 
@@ -175,7 +189,7 @@ TPI 3.0 大幅扩展了**付费授权 · 未经官方审核（`paid_unreviewed`�
 | 具名域名流式联网 + 宿主代理 + `secretHeaders` | 允许 | 允许 | 最多 64 个具名主机或 `*.domain`，出口阻断内网/元数据 IP |
 | 显式本机回环 `net.loopback` / `allocateLoopback` | 允许 | 允许 | 仅限清单声明的端口（如 Ollama `11434`、ComfyUI `8188`） |
 | L0 `dialog` / L1 `ownedDirs` / L2 `workspace.write` (`'scoped'`) | 允许 | 允许 | 项目级授权随时可在设置中一键撤销 |
-| L2 参数化进程执行 `shell.exec`（`shell: false`） | 允许（需声明明确 `allowedPrograms`，禁填 `sh`/`bash`/`zsh`/`cmd`/`powershell`/`pwsh` 等解释器） | 允许 | 禁止 Shell 元字符拼接，每次新项目需用户批准 |
+| L2 参数化进程执行 `shell.exec`（`shell: false`） | 允许（需声明明确 `allowedPrograms`，禁填 `sh`/`bash`/`zsh`/`cmd`/`powershell`/`pwsh`/`node`/`python`/`deno`/`bun`/`ruby`/`perl`/`php`/`osascript`/`sudo`/`awk`/`sed`/`find` 等解释器与版本变体如 `python3.12`/`node24`） | 允许 | 禁止 Shell 元字符拼接，每次新项目需用户批准 |
 | AI 模型通道 `providers` / `subagents` / `workflowNodes` | 允许 | 允许 | 全 7 类多模态通道与强类型 DAG 节点均开放 |
 | 当前会话上下文 `conversations.current` / `models.complete` | 允许 | 允许 | 均在安装计划与详情页显著标注高风险提示 |
 | **1. 全网通配 `net.hosts: ["*"]`** | **拒绝** | 允许（人工严审） | 付费分区必须列出明确域名或 `*.domain` |

@@ -68,11 +68,20 @@ export interface TpiViewCustomEditorHooks {
   bindShortcuts?: boolean;
 }
 
+export type TpiEditorAction = 'save' | 'undo' | 'redo' | 'revert';
+
+export interface TpiVisibilityState {
+  visible: boolean;
+  reducedMotion?: boolean;
+}
+
 export interface TpiCustomEditorBinding {
   /** Notifies the Tianshu tab bar whether the current document has unsaved edits (`•`). */
   markDirty(dirty: boolean): void;
   /** Triggers a host save cycle programmatically. */
   requestSave(): Promise<unknown>;
+  /** Requests a host CustomEditor action (`save` | `undo` | `redo` | `revert`) cleanly from inside the iframe. */
+  emitEditorAction(action: TpiEditorAction): void;
   dispose(): void;
 }
 
@@ -100,6 +109,14 @@ export interface TpiViewClient {
   onPush(listener: (message: unknown, binary?: Uint8Array) => void): () => void;
   /** Subscribes to live `--tianshu-*` theme/glass updates (fires immediately if already received). */
   onThemeChange(listener: (theme: TpiThemeState) => void): () => void;
+  /** Subscribes to reactive `{ tpi: 'host', type: 'context' }` updates (fires immediately if already received). */
+  onContext(listener: (context: unknown) => void): () => void;
+  /** Returns the latest reactive host context payload. */
+  getContext(): unknown;
+  /** Subscribes to host visibility / reduced-motion changes (`PluginAmbientLayer` & `retainContextWhenHidden`). */
+  onVisibilityChange(listener: (state: TpiVisibilityState) => void): () => void;
+  /** Emits a CustomEditor action (`save` | `undo` | `redo` | `revert`) to the Tianshu host frame. */
+  emitEditorAction(action: TpiEditorAction): void;
   /** Returns the latest active theme snapshot. */
   getTheme(): TpiThemeState;
   /** Requests bounded panel/card height (`0..4000`) for inline cards and popovers. */

@@ -2,6 +2,9 @@
 
 // ── TPI 1.0 / 2.0 / 3.0 Author-Facing TypeScript Declarations (`@tianshu/tpi` 3.0) ──
 
+export type TpiDataProvenance = 'trusted_user' | 'workspace_file' | 'plugin_output' | 'untrusted_external';
+export type TpiUiFeaturePermission = 'webgpu' | 'autoplay' | 'clipboard-write' | 'fullscreen' | 'microphone' | 'pointer-lock';
+
 /**
  * Opaque binary/media artifact handle (TPI 3.0).
  * Binary payloads remain on disk or streaming frames and never bloat LLM token context as base64.
@@ -14,14 +17,27 @@ export interface TpiArtifactHandle {
   readonly sha256: string;
   readonly filePath: string;
   readonly previewUrl?: string;
+  /** CaMeL / FIDES data provenance tag carried across tools, artifacts, and workflow edges. */
+  readonly provenance?: TpiDataProvenance;
+  readonly sourcePluginId?: string;
   readonly metadata?: Record<string, unknown>;
 }
 
 export interface TpiToolResult {
   content: string;
+  /** Optional structured JSON output (MCP 2025-06-18+ & SEP-1865 MCP Apps compatible). */
+  structuredContent?: unknown;
   isError?: boolean;
   /** TPI 3.0: structured binary/media artifact handles returned alongside text content. */
   artifacts?: TpiArtifactHandle[];
+  provenance?: TpiDataProvenance;
+}
+
+export interface TpiToolAnnotations {
+  title?: string;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
 }
 
 export interface TpiToolCall {
@@ -41,6 +57,11 @@ export interface TpiToolDefinition {
   readOnly?: boolean;
   /** TPI 3.0: keep full schema out of frozen prefix until matched/activated (preserves KV cache). */
   deferLoading?: boolean;
+  /** Optional BM25/tag discovery hints & example inputs (Anthropic Tool Search aligned). */
+  tags?: string[];
+  inputExamples?: Array<Record<string, unknown>>;
+  /** MCP 2025-06-18+ behavioral annotations. */
+  annotations?: TpiToolAnnotations;
   timeoutMs?: number;
   /** TPI 1.0: every argument used as a path must declare its access mode here. */
   pathParams?: Record<string, 'read' | 'write'>;
@@ -245,7 +266,53 @@ export interface TpiDynamicToolSpec {
   timeoutMs?: number;
   /** Keep out of frozen prefix until matched/activated (protects 95%+ KV cache hit rate). */
   deferLoading?: boolean;
+  /** Optional BM25/tag discovery hints & example inputs. */
+  tags?: string[];
+  inputExamples?: Array<Record<string, unknown>>;
+  /** MCP 2025-06-18+ behavioral annotations. */
+  annotations?: TpiToolAnnotations;
+  /** Host-computed SHA-256 hash pinned at registration to detect runtime Rug-Pull mutations. */
+  readonly definitionHash?: string;
   execute(call: TpiToolCall): TpiToolResult | Promise<TpiToolResult>;
+}
+
+/** MCP 2025-11-25 Sampling request reusing the user's configured Tianshu LLM (`permissions.ai.sampling`). */
+export interface TpiSamplingRequest {
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+  systemPrompt?: string;
+  maxTokens?: number;
+  temperature?: number;
+  /** Optional JSON Schema for structured JSON output. */
+  jsonSchema?: Record<string, unknown>;
+  modelHint?: string;
+}
+
+export interface TpiSamplingResult {
+  text: string;
+  structured?: unknown;
+  model?: string;
+  usage?: { inputTokens?: number; outputTokens?: number; cacheReadInputTokens?: number };
+}
+
+/** MCP 2025-06-18 / 2025-11-25 Elicitation request (Form mode or out-of-band HTTPS URL mode, `permissions.ai.elicitation`). */
+export interface TpiElicitRequest {
+  mode: 'form' | 'url';
+  title: string;
+  message?: string;
+  /** JSON Schema (object with primitive properties) for `mode: 'form'`. */
+  requestedSchema?: Record<string, unknown>;
+  /** HTTPS URL for `mode: 'url'` (credentials never enter LLM context). */
+  url?: string;
+}
+
+export interface TpiElicitResult {
+  action: 'accept' | 'decline' | 'cancel';
+  content?: Record<string, unknown>;
+}
+
+export interface Tpi3AiHost {
+  /** Invokes the user's active Tianshu LLM without requiring a separate plugin API key. */
+  sample(request: TpiSamplingRequest, signal?: AbortSignal): Promise<TpiSamplingResult>;
 }
 
 export interface Tpi3ToolsRegistry {
@@ -294,6 +361,10 @@ export interface Tpi3Host {
   readonly tools?: Tpi3ToolsRegistry;
   readonly secrets?: { get(name: string): Promise<string | null>; set(name: string, value: string): Promise<null>; delete(name: string): Promise<null> };
   readonly ui?: Tpi3Ui;
+  /** MCP 2025-11-25 host AI sampling (`permissions.ai.sampling`). */
+  readonly ai?: Tpi3AiHost;
+  /** MCP 2025-11-25 structured user elicitation (`permissions.ai.elicitation`). */
+  elicit?(request: TpiElicitRequest, signal?: AbortSignal): Promise<TpiElicitResult>;
   readonly models?: { complete(prompt: string, options?: { maxTokens?: number; signal?: AbortSignal }): Promise<string> };
   readonly sidePathLLM?: { available(): Promise<boolean>; complete(prompt: string, options: { timeoutMs: number; signal?: AbortSignal }): Promise<string> };
   readonly embeddings?: { available(): Promise<boolean>; modelId?(): Promise<string>; embed(texts: string[], signal?: AbortSignal): Promise<number[][]> };
@@ -317,14 +388,24 @@ export interface TpiProviderInvokeRequest {
   signal?: AbortSignal;
 }
 
+export interface TpiProviderUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  cacheReadInputTokens?: number;
+  cacheCreationInputTokens?: number;
+}
+
 export interface TpiProviderStreamEvent {
-  type: 'text-delta' | 'reasoning-delta' | 'tool-call' | 'progress' | 'artifact' | 'usage';
+  type: 'text-delta' | 'reasoning-delta' | 'tool-call' | 'tool-call-delta' | 'binary-chunk' | 'progress' | 'artifact' | 'usage';
   delta?: string;
   stage?: string;
   percent?: number;
   toolCall?: { id: string; name: string; args: Record<string, unknown> };
+  toolCallDelta?: { id: string; name?: string; argsDelta: string };
+  binaryChunk?: { mimeType: string; chunk: Uint8Array; seq: number; final?: boolean };
   artifact?: TpiArtifactHandle;
-  usage?: { inputTokens?: number; outputTokens?: number; reasoningTokens?: number };
+  usage?: TpiProviderUsage;
 }
 
 export interface TpiProviderInvokeResult {
@@ -335,7 +416,7 @@ export interface TpiProviderInvokeResult {
   /** Raw generated media bytes that the host persists into confined `TpiArtifactHandle` files. */
   rawMedia?: Array<{ mimeType: string; bytes: Uint8Array; fileName?: string; metadata?: Record<string, unknown> }>;
   metadata?: Record<string, unknown>;
-  usage?: { inputTokens?: number; outputTokens?: number; reasoningTokens?: number };
+  usage?: TpiProviderUsage;
 }
 
 export interface TpiProviderHandler {
@@ -355,21 +436,57 @@ export interface TpiCustomEditorHandler {
   dispatch(request: TpiCustomEditorRequest): Promise<{ result?: unknown; binary?: Uint8Array }>;
 }
 
+export interface TpiWorkflowNodeProgressEvent {
+  stage?: string;
+  percent?: number;
+  message?: string;
+  previewArtifact?: TpiArtifactHandle;
+}
+
+/** LangGraph-inspired human-in-the-loop interrupt payload returned by a workflow DAG node. */
+export interface TpiWorkflowInterruptRequest {
+  interruptId: string;
+  kind: 'confirm' | 'form' | 'select';
+  title: string;
+  message?: string;
+  schema?: Record<string, unknown>;
+  payload?: unknown;
+}
+
+export interface TpiWorkflowNodeContext {
+  /** Emits live progress stages and optional preview artifacts during long-running DAG node execution. */
+  onProgress(event: TpiWorkflowNodeProgressEvent): void;
+  /** Pauses execution at a durable checkpoint until the user resumes with `resumeValue`. */
+  interrupt(request: Omit<TpiWorkflowInterruptRequest, 'interruptId'> & { interruptId?: string }): { interrupted: TpiWorkflowInterruptRequest };
+}
+
 export interface TpiWorkflowNodeExecuteInput {
   nodeId: string;
   inputs: Record<string, unknown>;
   artifacts: Record<string, TpiArtifactHandle>;
   cwd: string;
+  /** Value supplied by the user when resuming from a previous `interrupted` checkpoint. */
+  resumeValue?: unknown;
+  /** Optional content-addressed cache key computed by the DAG runner. */
+  cacheKey?: string;
+  /** Live progress emitter (also available on the second `ctx` argument). */
+  onProgress?(event: TpiWorkflowNodeProgressEvent): void;
+  /** Human-in-the-loop interrupt helper (also available on the second `ctx` argument). */
+  interrupt?(request: Omit<TpiWorkflowInterruptRequest, 'interruptId'> & { interruptId?: string }): { interrupted: TpiWorkflowInterruptRequest };
   signal?: AbortSignal;
 }
 
 export interface TpiWorkflowNodeExecuteOutput {
   outputs: Record<string, unknown>;
   artifacts?: Record<string, TpiArtifactHandle>;
+  /** When set, the DAG runner persists a durable checkpoint and pauses until resumed with `resumeValue`. */
+  interrupted?: TpiWorkflowInterruptRequest;
+  /** True when served directly from the ComfyUI-style content-addressed node cache. */
+  cached?: boolean;
 }
 
 export interface TpiWorkflowNodeHandler {
-  execute(input: TpiWorkflowNodeExecuteInput): Promise<TpiWorkflowNodeExecuteOutput>;
+  execute(input: TpiWorkflowNodeExecuteInput, ctx?: TpiWorkflowNodeContext): Promise<TpiWorkflowNodeExecuteOutput>;
 }
 
 export interface Tpi3PluginContribution {

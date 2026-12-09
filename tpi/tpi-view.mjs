@@ -101,11 +101,16 @@ export function createTpiViewClient(options = {}) {
   const helloPromise = new Promise(resolve => { helloResolve = resolve; });
 
   let themeState = { colorScheme: 'light', glass: false, tokens: {} };
+  let currentContext = null;
+  let visibilityState = { visible: true, reducedMotion: false };
   let activeFilePath = '';
   const pending = new Map();
   const pushListeners = new Set();
   const themeListeners = new Set();
+  const contextListeners = new Set();
+  const visibilityListeners = new Set();
   const editorBindings = new Set();
+  const VALID_EDITOR_ACTIONS = new Set(['save', 'undo', 'redo', 'revert']);
 
   function sendEnvelope(payload, transfer = []) {
     if (disposed) return;
@@ -205,8 +210,26 @@ export function createTpiViewClient(options = {}) {
         ...(typeof data.fullBleed === 'boolean' ? { fullBleed: data.fullBleed } : {}),
         ...(typeof data.devMode === 'boolean' ? { devMode: data.devMode } : {}),
       };
+      currentContext = data.context ?? null;
       if (typeof data.context?.filePath === 'string') activeFilePath = data.context.filePath;
+      for (const listener of contextListeners) listener(currentContext);
       helloResolve?.(helloPayload);
+      return;
+    }
+
+    if (data.type === 'context') {
+      currentContext = data.context ?? null;
+      if (typeof data.context?.filePath === 'string') activeFilePath = data.context.filePath;
+      for (const listener of contextListeners) listener(currentContext);
+      return;
+    }
+
+    if (data.type === 'visibility') {
+      visibilityState = {
+        visible: Boolean(data.visible),
+        ...(typeof data.reducedMotion === 'boolean' ? { reducedMotion: data.reducedMotion } : { reducedMotion: visibilityState.reducedMotion }),
+      };
+      for (const listener of visibilityListeners) listener({ ...visibilityState });
       return;
     }
 
@@ -311,6 +334,22 @@ export function createTpiViewClient(options = {}) {
     return () => { themeListeners.delete(listener); };
   }
 
+  function onContext(listener) {
+    contextListeners.add(listener);
+    if (helloPayload) listener(currentContext);
+    return () => { contextListeners.delete(listener); };
+  }
+
+  function onVisibilityChange(listener) {
+    visibilityListeners.add(listener);
+    return () => { visibilityListeners.delete(listener); };
+  }
+
+  function emitEditorAction(action) {
+    if (!VALID_EDITOR_ACTIONS.has(action)) return;
+    sendEnvelope({ tpi: 'view', type: 'editor-action', action });
+  }
+
   function resize(height) {
     if (!Number.isFinite(height)) return;
     const bounded = Math.max(0, Math.min(MAX_VIEW_HEIGHT, Math.round(height)));
@@ -325,13 +364,16 @@ export function createTpiViewClient(options = {}) {
       const key = String(event.key ?? '').toLowerCase();
       if (key === 's') {
         event.preventDefault?.();
-        void requestSave();
+        if (typeof hooks.onSave === 'function') void requestSave();
+        else emitEditorAction('save');
       } else if (key === 'z' && event.shiftKey) {
         event.preventDefault?.();
         if (typeof hooks.onRedo === 'function') void hooks.onRedo({ filePath: activeFilePath });
+        else emitEditorAction('redo');
       } else if (key === 'z') {
         event.preventDefault?.();
         if (typeof hooks.onUndo === 'function') void hooks.onUndo({ filePath: activeFilePath });
+        else emitEditorAction('undo');
       }
     };
     if (hooks.bindShortcuts !== false && win && typeof win.addEventListener === 'function') {
@@ -356,6 +398,7 @@ export function createTpiViewClient(options = {}) {
     return {
       markDirty,
       requestSave,
+      emitEditorAction,
       dispose() {
         editorBindings.delete(hooks);
         if (hooks.bindShortcuts !== false && win && typeof win.removeEventListener === 'function') {
@@ -380,6 +423,8 @@ export function createTpiViewClient(options = {}) {
     pending.clear();
     pushListeners.clear();
     themeListeners.clear();
+    contextListeners.clear();
+    visibilityListeners.clear();
     editorBindings.clear();
   }
 
@@ -389,6 +434,10 @@ export function createTpiViewClient(options = {}) {
     ask,
     onPush,
     onThemeChange,
+    onContext,
+    getContext: () => currentContext,
+    onVisibilityChange,
+    emitEditorAction,
     getTheme: () => ({ colorScheme: themeState.colorScheme, glass: themeState.glass, tokens: { ...themeState.tokens } }),
     resize,
     registerCustomEditor,
