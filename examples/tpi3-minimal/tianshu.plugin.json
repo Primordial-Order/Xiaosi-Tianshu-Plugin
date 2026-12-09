@@ -1,0 +1,29 @@
+{
+  "$tpi": "3.0",
+  "kind": "tianshu.plugin",
+  "id": "tpi3-minimal-workbench",
+  "displayName": "TPI 3.0 最小工作台示例",
+  "version": "1.0.0",
+  "description": "展示无横幅 COI 视图、自定义编辑器与无会话专属目录直写。",
+  "entry": "index.mjs",
+  "engines": { "tianshu": ">=1.0.0" },
+  "activationEvents": ["onView:workbench", "onCustomEditor:*.note.json", "onSessionStart"],
+  "capabilities": ["ui", "workspace", "dialog"],
+  "permissions": {
+    "workspace": {
+      "read": true,
+      "ownedDirs": [".tpi3-notes"]
+    }
+  },
+  "contributes": {
+    "ui": {
+      "views": [
+        { "id": "workbench", "title": "工作台示例", "entry": "views/workbench.html", "coi": true, "fullBleed": true }
+      ],
+      "navigation": [{ "view": "workbench" }],
+      "customEditors": [
+        { "id": "note-editor", "view": "workbench", "displayName": "结构化笔记编辑器", "patterns": ["*.note.json"] }
+      ]
+    }
+  }
+}

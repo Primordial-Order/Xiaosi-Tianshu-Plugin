@@ -2705,6 +2705,8 @@
             "schema": {
               "enum": [
                 "manifest",
+                "manifest-v2",
+                "manifest-v3",
                 "release",
                 "contents"
               ]
