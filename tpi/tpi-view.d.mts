@@ -11,6 +11,7 @@ export type TpiColorScheme = 'light' | 'dark';
 
 export interface TpiThemeState {
   colorScheme: TpiColorScheme;
+  glass?: boolean;
   tokens: Record<string, string>;
 }
 
@@ -18,8 +19,14 @@ export interface TpiHelloPayload {
   pluginId: string;
   view: string;
   context: unknown;
+  tpiVersion?: string;
+  originId?: string | null;
+  coi?: boolean;
+  fullBleed?: boolean;
   colorScheme?: TpiColorScheme;
+  glass?: boolean;
   tokens?: Record<string, string>;
+  theme?: TpiThemeState;
   devMode?: boolean;
 }
 
