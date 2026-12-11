@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "XiaoSi插件库 XPI",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "面向 Tianshu 4.0 的 XPI v1 插件开发、授权、发行、更新与云端工具接口。具体签名字节与准入规则见开发者手册。",
     "contact": {
       "name": "XiaoSi插件库开发者手册",
@@ -494,130 +494,6 @@
         ]
       }
     },
-    "/me/applications": {
-      "get": {
-        "summary": "查看本人申请",
-        "operationId": "get_me_applications",
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "applications": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Application"
-                      }
-                    }
-                  },
-                  "required": [
-                    "applications"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "browserSession": []
-          }
-        ]
-      }
-    },
-    "/applications": {
-      "post": {
-        "summary": "提交个人使用申请",
-        "operationId": "post_applications",
-        "responses": {
-          "201": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "application": {
-                      "$ref": "#/components/schemas/Application"
-                    }
-                  },
-                  "required": [
-                    "application"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "browserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Origin",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-XPI-CSRF",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "purpose": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "purpose"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
-      }
-    },
     "/me/entitlements": {
       "get": {
         "summary": "查看本人使用资格",
@@ -656,7 +532,7 @@
             }
           }
         },
-        "description": "也接受设备会话，设备会话带 X-XPI-Challenge 和 X-XPI-Signature。",
+        "description": "登录即有使用资格，首次读取时建立。",
         "security": [
           {
             "browserSession": []
@@ -665,94 +541,6 @@
             "deviceBearer": []
           }
         ]
-      }
-    },
-    "/me/activation-keys": {
-      "post": {
-        "summary": "领取或轮换激活密钥",
-        "operationId": "post_me_activation_keys",
-        "responses": {
-          "201": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "activation_key": {
-                      "type": "string"
-                    },
-                    "activation_key_hint": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "activation_key",
-                    "activation_key_hint"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "browserSession": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "Origin",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-XPI-CSRF",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "entitlement_id": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "password": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "entitlement_id",
-                  "password"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
       }
     },
     "/me/devices": {
@@ -802,7 +590,7 @@
     },
     "/me/devices/{id}": {
       "delete": {
-        "summary": "撤销本人设备",
+        "summary": "解绑本人设备",
         "operationId": "delete_me_devices_id",
         "responses": {
           "204": {
@@ -850,25 +638,7 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "password": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "password"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
+        "description": "只停止这一台设备的使用，不需要密码；有名额时可以在那台设备的天枢里重新绑定。"
       }
     },
     "/auth/challenges": {
@@ -928,7 +698,7 @@
     },
     "/activations": {
       "post": {
-        "summary": "证明设备持有并激活",
+        "summary": "按登录的天枢账号绑定当前设备",
         "operationId": "post_activations",
         "responses": {
           "200": {
@@ -969,6 +739,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Tianshu-Device-Proof",
+            "in": "header",
+            "required": true,
+            "description": "天枢身份服务为本次请求签发的短期证明，绑定天枢账号与登录会话、设备公钥、挑战、请求方法、路径、请求体和访问令牌。",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            }
           }
         ],
         "requestBody": {
@@ -978,23 +758,28 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "activation_key": {
-                    "type": "string"
-                  },
                   "device_name": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
                   }
                 },
                 "required": [
-                  "activation_key",
                   "device_name"
                 ],
                 "additionalProperties": false
               }
             }
           }
+        },
+        "description": "不需要申请，也没有激活密钥。天枢身份证明确定是谁，设备签名证明它持有自己的密钥；插件库账号（与该天枢账号关联）、使用资格和设备记录按需建立。每个账号最多绑定 2 台设备，有插件通过官方审核并发布的开发者 4 台；超过时返回 409 DEVICE_LIMIT。被本人解绑的设备在有名额时可在此重新绑定。"
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
         }
-      }
+      ]
     },
     "/tokens/refresh": {
       "post": {
@@ -1039,6 +824,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Tianshu-Device-Proof",
+            "in": "header",
+            "required": true,
+            "description": "天枢身份服务为本次请求签发的短期证明，绑定天枢账号与登录会话、设备公钥、挑战、请求方法、路径、请求体和访问令牌。",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            }
           }
         ],
         "requestBody": {
@@ -1060,7 +855,13 @@
             }
           }
         }
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/install-plans": {
       "post": {
@@ -1168,7 +969,13 @@
             }
           }
         }
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/download-tickets": {
       "post": {
@@ -1278,7 +1085,13 @@
             }
           }
         }
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/downloads/{id}": {
       "get": {
@@ -1347,7 +1160,13 @@
             }
           }
         ]
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/updates/check": {
       "post": {
@@ -1505,7 +1324,13 @@
             }
           }
         }
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/client-events": {
       "post": {
@@ -4100,7 +3925,7 @@
     "/plugin-authorizations/session": {
       "post": {
         "summary": "建立关联设备的前台会话",
-        "description": "需要一次性 device 挑战和设备签名，设备、账号关联和安全记录须有效；不使用浏览器会话。",
+        "description": "需要一次性 device 挑战、设备签名和天枢身份证明；设备、账号关联和安全记录须有效，证明里的天枢账号须与设备所属账号的关联一致。不使用浏览器会话。",
         "operationId": "post_plugin_authorizations_session",
         "parameters": [
           {
@@ -4120,6 +3945,16 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{86}$"
             }
+          },
+          {
+            "name": "X-Tianshu-Device-Proof",
+            "in": "header",
+            "required": true,
+            "description": "天枢身份服务为本次请求签发的短期证明，绑定天枢账号与登录会话、设备公钥、挑战、请求方法、路径、请求体和访问令牌。",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            }
           }
         ],
         "requestBody": {
@@ -4182,12 +4017,18 @@
             }
           }
         }
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/plugin-authorizations/background-session": {
       "post": {
         "summary": "建立范围受限的后台设备会话",
-        "description": "需要一次性 device 挑战和设备签名，设备、账号关联和安全记录须有效；不使用浏览器会话。",
+        "description": "需要一次性 device 挑战、设备签名和天枢身份证明；设备、账号关联和安全记录须有效，证明里的天枢账号须与设备所属账号的关联一致。不使用浏览器会话。",
         "operationId": "post_plugin_authorizations_background_session",
         "parameters": [
           {
@@ -4207,6 +4048,16 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{86}$"
             }
+          },
+          {
+            "name": "X-Tianshu-Device-Proof",
+            "in": "header",
+            "required": true,
+            "description": "天枢身份服务为本次请求签发的短期证明，绑定天枢账号与登录会话、设备公钥、挑战、请求方法、路径、请求体和访问令牌。",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            }
           }
         ],
         "requestBody": {
@@ -4269,12 +4120,18 @@
             }
           }
         }
-      }
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/plugin-authorizations/acquire": {
       "post": {
         "summary": "签发经审核插件授权",
-        "description": "需要一次性 device 挑战和设备签名，设备、账号关联和安全记录须有效；不使用浏览器会话。",
+        "description": "需要与天枢身份绑定的设备会话（Bearer）、一次性 device 挑战和设备签名；设备、账号关联和安全记录须有效。不使用浏览器会话。",
         "operationId": "post_plugin_authorizations_acquire",
         "parameters": [
           {
@@ -4379,13 +4236,24 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "deviceBearer": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
         }
-      }
+      ]
     },
     "/plugin-authorizations/migrate": {
       "post": {
         "summary": "低优先级迁移旧安装的插件授权",
-        "description": "需要一次性 device 挑战和设备签名，设备、账号关联和安全记录须有效；不使用浏览器会话。",
+        "description": "需要与天枢身份绑定的设备会话（Bearer）、一次性 device 挑战和设备签名；设备、账号关联和安全记录须有效。不使用浏览器会话。",
         "operationId": "post_plugin_authorizations_migrate",
         "parameters": [
           {
@@ -4490,13 +4358,24 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "deviceBearer": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
         }
-      }
+      ]
     },
     "/plugin-authorizations/renew": {
       "post": {
         "summary": "批量续期插件授权",
-        "description": "需要一次性 device 挑战和设备签名，设备、账号关联和安全记录须有效；不使用浏览器会话。",
+        "description": "需要与天枢身份绑定的设备会话（Bearer）、一次性 device 挑战和设备签名；设备、账号关联和安全记录须有效。不使用浏览器会话。",
         "operationId": "post_plugin_authorizations_renew",
         "parameters": [
           {
@@ -4683,8 +4562,238 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "deviceBearer": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
         }
-      }
+      ]
+    },
+    "/plugin-authorizations/renew-attested": {
+      "post": {
+        "summary": "批量续期插件授权，并返回对整批结果的签名证明",
+        "description": "在续期的基础上要求本次请求带天枢身份证明，返回绑定请求、设备、账号关联版本和逐项结果的签名证明。逐项状态暂不可确认时该项返回 unavailable，不影响同批里已确认的撤销。",
+        "operationId": "post_plugin_authorizations_renew_attested",
+        "parameters": [
+          {
+            "name": "X-XPI-Challenge",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-XPI-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{86}$"
+            }
+          },
+          {
+            "name": "X-Tianshu-Device-Proof",
+            "in": "header",
+            "required": true,
+            "description": "天枢身份服务为本次请求签发的短期证明，绑定天枢账号与登录会话、设备公钥、挑战、请求方法、路径、请求体和访问令牌。",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "device_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "installed": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "plugin_id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{2,63}$"
+                        },
+                        "release_id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{8,80}$"
+                        },
+                        "artifact_sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "plugin_id",
+                        "release_id",
+                        "artifact_sha256"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "每个 plugin_id 只能出现一次。"
+                  },
+                  "request_nonce": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "installed",
+                  "request_nonce"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "plugin_id": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{2,63}$"
+                              },
+                              "release_id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{8,80}$"
+                              },
+                              "status": {
+                                "const": "active"
+                              },
+                              "grant": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "plugin_id",
+                              "release_id",
+                              "status",
+                              "grant"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "plugin_id": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]{2,63}$"
+                              },
+                              "release_id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{8,80}$"
+                              },
+                              "status": {
+                                "const": "revoked"
+                              },
+                              "reason": {
+                                "enum": [
+                                  "authorization_revoked",
+                                  "release_withdrawn"
+                                ]
+                              },
+                              "authority_revision": {
+                                "type": "integer"
+                              },
+                              "plugin_revision": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "plugin_id",
+                              "release_id",
+                              "status",
+                              "reason",
+                              "authority_revision",
+                              "plugin_revision"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "授权服务过载或安全记录暂不可用；过载时遵守 Retry-After。",
+            "headers": {
+              "Retry-After": {
+                "description": "仅在服务过载时提供，单位秒。",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "XPI 业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "deviceBearer": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api/v2",
+          "description": "设备接口。设备由登录其上的天枢账号绑定，会话与该天枢身份绑定。挑战仍在 /api/v1/auth/challenges 申请。"
+        }
+      ]
     },
     "/me/plugin-authorizations": {
       "get": {
@@ -5303,16 +5412,6 @@
               }
             }
           },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "503": {
             "description": "授权服务过载或安全记录暂不可用；过载时遵守 Retry-After。",
             "headers": {
@@ -5323,6 +5422,16 @@
                 }
               }
             },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "XPI 业务错误",
             "content": {
               "application/json": {
                 "schema": {
@@ -5377,16 +5486,6 @@
               }
             }
           },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "503": {
             "description": "授权服务过载或安全记录暂不可用；过载时遵守 Retry-After。",
             "headers": {
@@ -5397,6 +5496,16 @@
                 }
               }
             },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "XPI 业务错误",
             "content": {
               "application/json": {
                 "schema": {
@@ -5516,16 +5625,6 @@
               }
             }
           },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "503": {
             "description": "授权服务过载或安全记录暂不可用；过载时遵守 Retry-After。",
             "headers": {
@@ -5536,6 +5635,16 @@
                 }
               }
             },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "XPI 业务错误",
             "content": {
               "application/json": {
                 "schema": {
@@ -5624,16 +5733,6 @@
               }
             }
           },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "503": {
             "description": "授权服务过载或安全记录暂不可用；过载时遵守 Retry-After。",
             "headers": {
@@ -5644,6 +5743,16 @@
                 }
               }
             },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "XPI 业务错误",
             "content": {
               "application/json": {
                 "schema": {
@@ -5758,16 +5867,6 @@
               }
             }
           },
-          "default": {
-            "description": "XPI 业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "503": {
             "description": "授权服务过载或安全记录暂不可用；过载时遵守 Retry-After。",
             "headers": {
@@ -5778,6 +5877,16 @@
                 }
               }
             },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "XPI 业务错误",
             "content": {
               "application/json": {
                 "schema": {
@@ -5867,6 +5976,238 @@
           }
         },
         "description": "后台低优先级接口；使用单独的设备证明挑战和受限后台会话。仅允许已安装的官方审核插件自动更新，不能用于前台操作。"
+      }
+    },
+    "/me/credentials": {
+      "post": {
+        "summary": "为在天枢里自动建立的账号设置邮箱和密码",
+        "operationId": "post_me_credentials",
+        "description": "设备首次绑定时自动建立的账号没有密码，只能用天枢账号登录。本人登录后可以设置一次邮箱和密码。",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-XPI-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "成功"
+          },
+          "default": {
+            "description": "XPI 业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/starshield/rules": {
+      "get": {
+        "summary": "星盾安全审核规则列表（公开只读）",
+        "operationId": "get_starshield_rules",
+        "parameters": [
+          {
+            "name": "gate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "G01",
+                "G02",
+                "G03",
+                "G07",
+                "G08"
+              ]
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "info",
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            }
+          },
+          {
+            "name": "blocking",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "五道门禁说明与全部星盾审核规则列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "doc_url": {
+                      "type": "string"
+                    },
+                    "gates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "doc_url",
+                    "gates",
+                    "rules",
+                    "total"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/starshield/rules/{rule_id}": {
+      "get": {
+        "summary": "单条星盾安全审核规则详情（公开只读）",
+        "operationId": "get_starshield_rule_by_id",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "规则详情与所属门禁信息",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "rule": {
+                      "type": "object"
+                    },
+                    "gate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "doc_url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "rule",
+                    "doc_url"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "未找到该星盾规则",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -5984,47 +6325,6 @@
         ],
         "additionalProperties": false
       },
-      "Application": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "revision": {
-            "type": "integer"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "purpose",
-          "status",
-          "reason",
-          "revision",
-          "created_at"
-        ],
-        "additionalProperties": false
-      },
       "Entitlement": {
         "type": "object",
         "properties": {
@@ -6036,7 +6336,8 @@
             "type": "string"
           },
           "device_limit": {
-            "type": "integer"
+            "type": "integer",
+            "description": "生效的设备上限：2；有插件通过官方审核并发布的开发者为 4；管理员单独调高时取较大值。"
           },
           "plugin_scope": {
             "type": "array",
@@ -6057,16 +6358,6 @@
           },
           "revision": {
             "type": "integer"
-          },
-          "activation_key_hint": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
