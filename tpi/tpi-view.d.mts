@@ -128,6 +128,16 @@ export interface TpiViewClient {
   dispose(): void;
 }
 
+export interface TpiViewMediaTimeline {
+  status: 'playing' | 'paused' | 'stopped' | 'changing' | 'unknown';
+  positionMs: number;
+  positionUpdatedAtMs: number;
+  durationMs: number;
+  playbackRate?: number;
+}
+
 export function sanitizeThemeTokens(tokens: Record<string, unknown>): Record<string, string>;
 export function applyThemeTokensToDocument(doc: Document, theme: TpiThemeState): string;
+/** Computes the zero-drift live playback position (ms) for 60/120fps rAF lyrics or timeline rendering. */
+export function interpolateMediaPosition(session: TpiViewMediaTimeline | null | undefined, nowMs?: number): number;
 export function createTpiViewClient(options?: TpiViewClientOptions): TpiViewClient;
