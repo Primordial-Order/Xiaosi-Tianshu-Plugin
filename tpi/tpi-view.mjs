@@ -86,6 +86,21 @@ function toUint8Array(binary) {
   return undefined;
 }
 
+/**
+ * Computes the drift-free live playback position (ms) for a `Tpi3MediaSession` inside a
+ * 60/120fps `requestAnimationFrame` loop without polling IPC.
+ */
+export function interpolateMediaPosition(session, nowMs = Date.now()) {
+  if (!session || typeof session !== 'object') return 0;
+  const base = Number.isFinite(session.positionMs) && session.positionMs > 0 ? session.positionMs : 0;
+  const cap = Number.isFinite(session.durationMs) && session.durationMs > 0 ? session.durationMs : Infinity;
+  if (session.status !== 'playing') return Math.min(cap, Math.max(0, base));
+  const rate = Number.isFinite(session.playbackRate) && session.playbackRate > 0 ? session.playbackRate : 1;
+  const updatedAt = Number.isFinite(session.positionUpdatedAtMs) ? session.positionUpdatedAtMs : nowMs;
+  const elapsed = Math.max(0, nowMs - updatedAt);
+  return Math.min(cap, Math.max(0, base + elapsed * rate));
+}
+
 export function createTpiViewClient(options = {}) {
   const autoTheme = options.autoTheme !== false;
   const defaultTimeoutMs = Number.isFinite(options.defaultTimeoutMs) ? options.defaultTimeoutMs : 30_000;

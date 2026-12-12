@@ -129,6 +129,47 @@ const editor = view.registerCustomEditor({
   - `ambientLayers`（最多 2 项，需 `permissions.ui.ambient: true`）：在工作台毛玻璃底层渲染沙箱化 WebGL 着色器或动态氛围壁纸；
   - **增强版 `@scope` V3 样式表（`permissions.ui.stylesheet: true`）**：在保持登录、授权、付款、审批卡片与插件中心（`[data-tpi-protected]`）100% 不可触碰的前提下，TPI 3.0 样式表额外开放 `--*` 自定义属性、`@keyframes`、`@container`、装饰性伪元素（`::before`、`::after`，`content` 限空串 `""` / `none`）以及排版与色彩属性。
 
+#### 3. 原生跨平台系统媒体会话 API（`capabilities: ["media"]` → `host.media`）
+
+面向歌词同步、动态音乐氛围层、桌宠联动与专注伴奏等场景，TPI 3.0 原生内置低延迟、事件驱动的系统媒体会话桥（Windows 原生 WinRT SMTC、macOS Apple Music / Spotify、Linux MPRIS2），**无需调用 PowerShell，也无需自编原生 `sidecar`**：
+
+```json
+{
+  "capabilities": ["ui", "net", "media"],
+  "permissions": {
+    "media": {
+      "read": true,
+      "artwork": true,
+      "control": false
+    }
+  }
+}
+```
+
+- **守护进程侧（实时监听 QQ 音乐 / 网易云音乐 / 酷狗 / Spotify / 浏览器等）**：
+  ```js
+  const stop = host.media.onDidChange(event => {
+    // 事件由宿主原生 SMTC / MPRIS2 实时推送，附带精确的 positionMs 与 positionUpdatedAtMs
+    void host.ui.post('lyrics', { type: 'media', session: event.session });
+  });
+  // 如声明了 permissions.media.control: true，还可执行切歌与进度跳转：
+  // await host.media.control('toggle');
+  // await host.media.seek(42_500);
+  ```
+- **视图侧（零 IPC 抖动 60/120fps rAF 歌词渲染）**：
+  ```js
+  import { createTpiViewClient, interpolateMediaPosition } from '../tpi-view.mjs';
+  const view = createTpiViewClient();
+  let latest = null;
+  view.onPush(msg => { if (msg?.type === 'media') latest = msg.session; });
+  function tick() {
+    if (latest) renderLrcAt(interpolateMediaPosition(latest));
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  ```
+- 仅 `permissions.media.control: true` 记为高风险披露项；纯读取媒体元数据与时间轴（`read: true` / `artwork: true`）在**全部分区（含 `paid_unreviewed` 付费分区）直接可用**。
+
 ---
 
 ### 支柱四：AI 原生全模态扩展
@@ -191,6 +232,7 @@ TPI 3.0 大幅扩展了**付费授权 · 未经官方审核（`paid_unreviewed`�
 | L0 `dialog` / L1 `ownedDirs` / L2 `workspace.write` (`'scoped'`) | 允许 | 允许 | 项目级授权随时可在设置中一键撤销 |
 | L2 参数化进程执行 `shell.exec`（`shell: false`） | 允许（需声明明确 `allowedPrograms`，禁填 `sh`/`bash`/`zsh`/`cmd`/`powershell`/`pwsh`/`node`/`python`/`deno`/`bun`/`ruby`/`perl`/`php`/`osascript`/`sudo`/`awk`/`sed`/`find` 等解释器与版本变体如 `python3.12`/`node24`） | 允许 | 禁止 Shell 元字符拼接，每次新项目需用户批准 |
 | AI 模型通道 `providers` / `subagents` / `workflowNodes` | 允许 | 允许 | 全 7 类多模态通道与强类型 DAG 节点均开放 |
+| 系统媒体会话 `media`（Windows SMTC / macOS / MPRIS2） | 允许 | 允许 | 读取曲目与时间轴低风险开放；`permissions.media.control: true` 显著标注 |
 | 当前会话上下文 `conversations.current` / `models.complete` | 允许 | 允许 | 均在安装计划与详情页显著标注高风险提示 |
 | **1. 全网通配 `net.hosts: ["*"]`** | **拒绝** | 允许（人工严审） | 付费分区必须列出明确域名或 `*.domain` |
 | **2. 原始 Shell 命令 `permissions.shell.raw: true`** | **拒绝** | 允许（人工严审） | 付费分区请改用参数化 `shell.exec(program, args)` |

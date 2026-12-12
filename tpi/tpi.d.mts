@@ -343,6 +343,60 @@ export interface Tpi3Storage {
   openDatabase(fileName: string): Promise<import('node:sqlite').DatabaseSync> | import('node:sqlite').DatabaseSync;
 }
 
+export type Tpi3MediaPlaybackStatus = 'playing' | 'paused' | 'stopped' | 'changing' | 'unknown';
+export type Tpi3MediaControlAction = 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'stop';
+export type Tpi3MediaChangeReason = 'session' | 'metadata' | 'playback' | 'timeline' | 'removed';
+
+/** Cross-platform OS media session snapshot (Windows WinRT SMTC, macOS, Linux MPRIS2). */
+export interface Tpi3MediaSession {
+  readonly sessionId: string;
+  readonly sourceAppId: string;
+  readonly sourceAppName?: string;
+  readonly title: string;
+  readonly artist: string;
+  readonly album: string;
+  readonly albumArtist?: string;
+  readonly genres?: readonly string[];
+  readonly trackNumber?: number;
+  readonly status: Tpi3MediaPlaybackStatus;
+  /** Playback position (ms) reported at `positionUpdatedAtMs`. */
+  readonly positionMs: number;
+  /** Unix epoch timestamp (ms) when the OS reported `positionMs` (use with `interpolateMediaPosition`). */
+  readonly positionUpdatedAtMs: number;
+  readonly durationMs: number;
+  readonly startTimeMs?: number;
+  readonly endTimeMs?: number;
+  readonly playbackRate: number;
+  readonly canPlay: boolean;
+  readonly canPause: boolean;
+  readonly canNext: boolean;
+  readonly canPrevious: boolean;
+  readonly canSeek: boolean;
+  /** Opt-in bounded cover art Data URL (`<= 256 KiB`), requires `permissions.media.artwork: true`. */
+  readonly artworkDataUrl?: string;
+  /** Stable short hash of cover art bytes to skip redundant redraws. */
+  readonly artworkHash?: string;
+}
+
+export interface Tpi3MediaChangeEvent {
+  readonly reason: Tpi3MediaChangeReason;
+  readonly session: Tpi3MediaSession | null;
+  readonly sessions: readonly Tpi3MediaSession[];
+  readonly timestampMs: number;
+}
+
+/** Native cross-platform system media session API (`capabilities: ["media"]`, `permissions.media.read: true`). */
+export interface Tpi3Media {
+  isAvailable(): Promise<boolean>;
+  getSession(options?: { includeArtwork?: boolean; signal?: AbortSignal }): Promise<Tpi3MediaSession | null>;
+  listSessions(options?: { includeArtwork?: boolean; signal?: AbortSignal }): Promise<Tpi3MediaSession[]>;
+  onDidChange(listener: (event: Tpi3MediaChangeEvent) => void, options?: { includeArtwork?: boolean }): () => void;
+  /** Requires `permissions.media.control: true`. */
+  control(action: Tpi3MediaControlAction, options?: { sessionId?: string; signal?: AbortSignal }): Promise<boolean>;
+  /** Requires `permissions.media.control: true`. */
+  seek(positionMs: number, options?: { sessionId?: string; signal?: AbortSignal }): Promise<boolean>;
+}
+
 export interface Tpi3Host {
   readonly tpiVersion: '3.0';
   readonly pluginId: string;
@@ -376,6 +430,8 @@ export interface Tpi3Host {
   };
   readonly notifications?: { show(message: string, options?: { level?: 'info' | 'warning' | 'error' }): Promise<null> };
   readonly sidecars?: Tpi3Sidecars;
+  /** Cross-platform OS media session telemetry & optional playback controls (`capabilities: ["media"]`). */
+  readonly media?: Tpi3Media;
 }
 
 export interface TpiProviderInvokeRequest {
